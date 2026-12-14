@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { db, fmtDate, type Requisition } from "@/lib/db";
+import { deleteOrder, restoreOrder, uploadToSftp } from "../actions";
+import { ConfirmButton } from "../ConfirmButton";
+import { StatusBadge } from "../StatusBadge";
+
+export const dynamic = "force-dynamic";
+
+export default async function PreAccessioning({ searchParams }: PageProps<"/pre-accessioning">) {
+  const deletedTab = (await searchParams).tab === "deleted";
+  const { data, error } = await db()
+    .from("requisitions")
+    .select("*")
+    .eq("status", deletedTab ? "Deleted" : "Missing info")
+    .is("accessioned_at", null)
+    .order("id", { ascending: false })
+    .limit(500);
+  const rows = (data ?? []) as Requisition[];
+
+  return (
+    <>
+      <div className="page-title">View Accessioning Requisition</div>
+      <div className="tabs">
+        <Link href="/pre-accessioning" className={deletedTab ? "" : "on"}>Accessioning Requisition</Link>
+        <Link href="/pre-accessioning?tab=deleted" className={deletedTab ? "on" : ""}>Deleted Requisition</Link>
+      </div>
+      <div className="portlet">
+        <div className="portlet-title">● {deletedTab ? "Deleted Requisition Table" : "Accessioning Requisition Table"}</div>
+        <div className="portlet-body">
+          {!deletedTab && (
+            <form action={uploadToSftp} className="toolbar">
+              <span className="hint">Simulates the lab&apos;s SFTP drop — each PDF becomes one pre-accessioned order.</span>
+              <input type="file" name="files" accept="application/pdf" multiple required />
+              <button className="btn purple">Upload to SFTP</button>
+              <button type="button" className="btn red">Bulk Delete Orders</button>
+              <button type="button" className="btn green">Bulk Print Label</button>
+            </form>
+          )}
+          {error && <p className="error">{error.message}</p>}
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" /></th>
+                  <th>Order #</th><th>Status</th><th>Action</th><th>Print Label</th><th>Accession #</th><th>Requisition File</th>
+                  <th>First Name</th><th>Last Name</th><th>Patient DOB</th><th>Requisition Type</th><th>Physician Name</th>
+                  <th>Facility Name</th><th>Date of Collection</th><th>Time of Collection</th><th>Added By</th><th>{deletedTab ? "Restore" : "Delete"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td><input type="checkbox" /></td>
+                    <td>{r.order_no}</td>
+                    <td><StatusBadge status={r.status} /></td>
+                    <td>{!deletedTab && <Link href={`/pre-accessioning/${r.order_no}`} className="btn blue">Continue</Link>}</td>
+                    <td><button type="button" className="btn red">Print Label</button></td>
+                    <td>{r.accession}</td>
+                    <td>{r.pdf_path && <a href={`/api/requisitions/${r.order_no}/pdf`} target="_blank" title={r.file_name ?? ""}>PDF</a>}</td>
+                    <td>{r.first_name}</td>
+                    <td>{r.last_name}</td>
+                    <td>{fmtDate(r.dob)}</td>
+                    <td>{r.requisition_type}</td>
+                    <td>{r.physician_name}</td>
+                    <td>{r.facility ?? "UNKNOWN"}</td>
+                    <td>{fmtDate(r.added_at)}</td>
+                    <td>{new Date(r.added_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}</td>
+                    <td>{r.added_by}</td>
+                    <td>
+                      {deletedTab
+                        ? <ConfirmButton action={restoreOrder.bind(null, r.order_no)} message={`Restore ${r.order_no}?`} className="btn green">Restore</ConfirmButton>
+                        : <ConfirmButton action={deleteOrder.bind(null, r.order_no)} message={`Delete ${r.order_no}?`} className="btn red">Delete</ConfirmButton>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="footer-note">Showing {rows.length ? 1 : 0} to {rows.length} of {rows.length} entries</div>
+        </div>
+      </div>
+    </>
+  );
+}
