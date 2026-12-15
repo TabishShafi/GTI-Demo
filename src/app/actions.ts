@@ -2,24 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { accessionFor, AFTER_CHECK_IN, AFTER_ENTRY, BUCKET, completeOrder, db } from "@/lib/db";
+import { AFTER_CHECK_IN, AFTER_ENTRY, BUCKET, completeOrder, db } from "@/lib/db";
 
-/** Stands in for the lab's SFTP drop: each PDF becomes one pre-accessioned order. */
-export async function uploadToSftp(form: FormData) {
-  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  for (const file of files) {
-    if (file.type !== "application/pdf") continue;
-    const { data: row, error } = await db()
-      .from("requisitions")
-      .insert({ file_name: file.name, added_by: "SFTP | Automation" })
-      .select("id, order_no")
-      .single();
-    if (error) throw new Error(error.message);
-    const path = `${row.order_no}.pdf`;
-    const up = await db().storage.from(BUCKET).upload(path, file, { contentType: "application/pdf", upsert: true });
-    if (up.error) throw new Error(up.error.message);
-    await db().from("requisitions").update({ pdf_path: path, accession: accessionFor(row.id) }).eq("id", row.id);
-  }
+/** Stands in for the lab's SFTP drop. The browser PUTs the PDF straight to Storage with this
+ *  one-time URL, because Vercel rejects request bodies over 4.5MB. */
+export async function startUpload(fileName: string) {
+  const { data: row, error } = await db()
+    .from("requisitions")
+    .insert({ file_name: fileName, added_by: "SFTP | Automation" })
+    .select("id, order_no")
+    .single();
+  if (error) throw new Error(error.message);
+  const signed = await db().storage.from(BUCKET).createSignedUploadUrl(`${row.order_no}.pdf`, { upsert: true });
+  if (signed.error) throw new Error(signed.error.message);
+  return { orderNo: row.order_no as string, signedUrl: signed.data.signedUrl };
+}
+
+/** Rows only reach Capture's list once pdf_path is set, so a failed upload is never imported. */
+export async function finishUpload(orderNo: string, uploaded: boolean) {
+  await db()
+    .from("requisitions")
+    .update(uploaded ? { pdf_path: `${orderNo}.pdf` } : { status: "Deleted" })
+    .eq("order_no", orderNo);
   revalidatePath("/pre-accessioning");
 }
 

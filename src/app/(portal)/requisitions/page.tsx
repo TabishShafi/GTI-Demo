@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { PdfIcon } from "@/app/PdfIcon";
 import { AFTER_ENTRY, db, fmtDate, fmtDateTime, type Requisition } from "@/lib/db";
-import { checkIn } from "../actions";
-import { StatusBadge } from "../StatusBadge";
+import { checkIn } from "@/app/actions";
+import { StatusBadge } from "@/app/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -75,7 +76,7 @@ export default async function AllRequisitions({ searchParams }: PageProps<"/requ
                     <td>{fmtDate(r.dob)}</td>
                     <td><StatusBadge status={r.status} /></td>
                     <td></td>
-                    <td>{r.pdf_path && <a href={`/api/requisitions/${r.order_no}/pdf`} target="_blank">PDF</a>}</td>
+                    <td>{r.pdf_path && <a href={`/api/requisitions/${r.order_no}/pdf`} target="_blank" title={r.file_name ?? ""}><PdfIcon color="#d9342b" /></a>}</td>
                     <td>Genetic Technological Innovations</td>
                     <td>
                       {r.status === AFTER_ENTRY && <form action={checkIn.bind(null, r.order_no)}><button className="btn green">Check In</button></form>}

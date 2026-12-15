@@ -49,11 +49,17 @@ export type Requisition = {
 export const AFTER_ENTRY = "Pending Specimen Collection";
 export const AFTER_CHECK_IN = "Processing";
 
-/** Accession like the lab's: B + MMDDYY + sequence, e.g. B1214260001. */
-export function accessionFor(id: number, at = new Date()) {
+/**
+ * Accession like the lab's: T (toxicology) or B (blood) + MMDDYY + sequence,
+ * e.g. T1214260001. Used only when no specimen ID was submitted with the order.
+ */
+export function accessionFor(id: number, requisitionType: string | null, at = new Date()) {
   const mmddyy = `${at.getMonth() + 1}`.padStart(2, "0") + `${at.getDate()}`.padStart(2, "0") + `${at.getFullYear() % 100}`.padStart(2, "0");
-  return `B${mmddyy}${String(id % 10000).padStart(4, "0")}`;
+  return `${/tox/i.test(requisitionType ?? "") ? "T" : "B"}${mmddyy}${String(id % 10000).padStart(4, "0")}`;
 }
+
+/** A submitted specimen ID, if it looks like one (letters then digits, e.g. T1212260023). */
+const specimenAccession = (v: unknown) => (typeof v === "string" && /^[A-Z]{1,2}\d{6,}$/.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : null);
 
 /** Normalises submitted values: trims, joins arrays with new lines, "" → null. Unknown keys are dropped. */
 export function cleanEntry(input: Record<string, unknown>) {
@@ -80,9 +86,12 @@ export async function completeOrder(orderNo: string, input: Record<string, unkno
   const missing = missingRequired(entry);
   if (missing.length) return { ok: false as const, status: 400, error: `Missing required fields: ${missing.join(", ")}` };
 
+  // The accession is given when the order is filled in: the specimen ID on the
+  // requisition (sent by TrueMed Capture), else one generated for its type.
+  const submitted = specimenAccession(input.accession);
   const { data, error } = await db()
     .from("requisitions")
-    .update({ ...entry, status: AFTER_ENTRY, accessioned_by: by, accessioned_at: new Date().toISOString() })
+    .update({ ...entry, ...(submitted ? { accession: submitted } : {}), status: AFTER_ENTRY, accessioned_by: by, accessioned_at: new Date().toISOString() })
     .eq("order_no", orderNo)
     .eq("status", "Missing info")
     .select()
@@ -94,7 +103,17 @@ export async function completeOrder(orderNo: string, input: Record<string, unkno
       ? { ok: false as const, status: 409, error: `Order ${orderNo} is already "${existing.status}"` }
       : { ok: false as const, status: 404, error: `Order ${orderNo} not found` };
   }
-  return { ok: true as const, requisition: data as Requisition };
+  let requisition = data as Requisition;
+  if (!requisition.accession) {
+    const { data: withAccession } = await db()
+      .from("requisitions")
+      .update({ accession: accessionFor(requisition.id, requisition.requisition_type) })
+      .eq("id", requisition.id)
+      .select()
+      .single();
+    if (withAccession) requisition = withAccession as Requisition;
+  }
+  return { ok: true as const, requisition };
 }
 
 export function fmtDate(v: string | null) {

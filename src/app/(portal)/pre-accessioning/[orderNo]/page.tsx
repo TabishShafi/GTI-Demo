@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, type Requisition } from "@/lib/db";
-import { saveEntry } from "../../actions";
+import { saveEntry } from "@/app/actions";
 import { EntryForm } from "./EntryForm";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function DataEntry({ params }: PageProps<"/pre-accessioning
   return (
     <>
       <div className="page-title">
-        <Link href="/pre-accessioning">Pre Accessioning Requisitions</Link> › {r.order_no} · Accession {r.accession}
+        <Link href="/pre-accessioning">Pre Accessioning Requisitions</Link> › {r.order_no} · Accession {r.accession ?? "assigned on save"}
       </div>
       <div className="entry">
         <iframe src={`/api/requisitions/${r.order_no}/pdf`} title="Requisition PDF" />

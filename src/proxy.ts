@@ -1,18 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE, sessionToken } from "@/lib/session";
 
-// Pages: HTTP basic auth (DEMO_USER / DEMO_PASSWORD).
-// /api/*: the x-api-key header (GTI_API_KEY) for TrueMed Capture, or the same basic auth
-// so the portal's own pages can show PDFs.
-export function proxy(req: NextRequest) {
-  const { DEMO_USER, DEMO_PASSWORD, GTI_API_KEY } = process.env;
-  const isApi = req.nextUrl.pathname.startsWith("/api/");
-  if (isApi && GTI_API_KEY && req.headers.get("x-api-key") === GTI_API_KEY) return NextResponse.next();
+// Pages: the sign-in session cookie (see /login).
+// /api/*: the x-api-key header (GTI_API_KEY) for TrueMed Capture, or the session
+// cookie so the portal's own pages can show PDFs.
+export async function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname === "/login") return NextResponse.next();
+  const isApi = pathname.startsWith("/api/");
+  const key = process.env.GTI_API_KEY;
+  if (isApi && key && req.headers.get("x-api-key") === key) return NextResponse.next();
 
-  const [scheme, encoded] = (req.headers.get("authorization") ?? "").split(" ");
-  if (DEMO_PASSWORD && scheme === "Basic" && encoded && atob(encoded) === `${DEMO_USER}:${DEMO_PASSWORD}`) return NextResponse.next();
+  const token = await sessionToken();
+  if (token && req.cookies.get(SESSION_COOKIE)?.value === token) return NextResponse.next();
 
   if (isApi) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return new NextResponse("Sign in required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="GTI Demo Portal"' } });
+  return NextResponse.redirect(new URL("/login", req.url));
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

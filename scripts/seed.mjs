@@ -33,7 +33,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const usDate = (iso) => { const [y, m, d] = iso.split("-"); return `${m}/${d}/${y}`; };
-const accessionFor = (id, at) => `B${pad(at.getMonth() + 1)}${pad(at.getDate())}${pad(at.getFullYear() % 100)}${pad(id % 10000, 4)}`;
+// T for toxicology, B for blood; only orders past data entry have one.
+const accessionFor = (id, at, type) => `${/tox/i.test(type ?? "") ? "T" : "B"}${pad(at.getMonth() + 1)}${pad(at.getDate())}${pad(at.getFullYear() % 100)}${pad(id % 10000, 4)}`;
 
 /** A one-page text PDF (Helvetica), built by hand so the script needs no PDF library. */
 function pdf(lines) {
@@ -125,7 +126,7 @@ for (let i = 0; i < COUNT; i++) {
   const path = `${ins.order_no}.pdf`;
   const up = await db.storage.from("requisitions").upload(path, requisitionPdf(p), { contentType: "application/pdf", upsert: true });
   if (up.error) throw new Error(up.error.message);
-  const { error: e2 } = await db.from("requisitions").update({ pdf_path: path, accession: accessionFor(ins.id, addedAt) }).eq("id", ins.id);
+  const { error: e2 } = await db.from("requisitions").update({ pdf_path: path, ...(done ? { accession: accessionFor(ins.id, addedAt, p.requisition_type) } : {}) }).eq("id", ins.id);
   if (e2) throw new Error(e2.message);
   made++;
   if (made % 20 === 0) console.log(`${made}/${COUNT}`);
