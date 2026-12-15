@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/app/AutoRefresh";
 import { PdfIcon } from "@/app/PdfIcon";
 import { db, fmtDate, type Requisition } from "@/lib/db";
 import { deleteOrder, restoreOrder, restoreOrders } from "@/app/actions";
@@ -23,6 +24,7 @@ export default async function PreAccessioning({ searchParams }: PageProps<"/pre-
 
   return (
     <>
+      <AutoRefresh />
       <div className="page-title">View Accessioning Requisition</div>
       <div className="tabs">
         <Link href="/pre-accessioning" className={deletedTab ? "" : "on"}>Accessioning Requisition</Link>

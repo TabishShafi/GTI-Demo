@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/app/AutoRefresh";
 import { PdfIcon } from "@/app/PdfIcon";
 import { AFTER_ENTRY, db, fmtDate, fmtDateTime, type Requisition } from "@/lib/db";
 import { checkIn } from "@/app/actions";
@@ -36,6 +37,7 @@ export default async function AllRequisitions({ searchParams }: PageProps<"/requ
 
   return (
     <>
+      <AutoRefresh />
       <div className="page-title">View Requisition Forms</div>
       <div className="tabs">
         {TABS.map(([name]) => (
