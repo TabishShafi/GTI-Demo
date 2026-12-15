@@ -73,3 +73,15 @@ td.pre { white-space: pre-line; }
 .overlay-box { display: flex; flex-direction: column; align-items: center; gap: 12px; background: #fff; padding: 22px 30px; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.12); font-size: 14px; color: #333; }
 tr.just-uploaded td { background: #e6f6ea !important; }
 tr.just-uploaded td:first-child { box-shadow: inset 4px 0 0 #2e9e44; }
+
+/* Confirm dialog, selected rows, bulk result */
+.dialog { background: #fff; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.18); width: 100%; max-width: 420px; margin: 16px; padding: 22px 24px 18px; }
+.dialog h2 { margin: 0 0 8px; font-size: 17px; color: #333; }
+.dialog-body { font-size: 13.5px; color: #555; line-height: 1.5; }
+.dialog-body p { margin: 0 0 8px; }
+.dialog-list { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #333; background: #f5f6f8; border-radius: 4px; padding: 8px 10px; word-break: break-word; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dialog-actions .btn { padding: 8px 14px; }
+.btn.default { background: #e1e5ec; color: #333; }
+tr.selected td { background: #eef5fc !important; }
+.ok { color: #26a69a; font-weight: 600; font-size: 13px; }

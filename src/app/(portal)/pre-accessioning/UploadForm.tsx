@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { finishUpload, startUpload } from "@/app/actions";
+import { deleteOrders, finishUpload, startUpload } from "@/app/actions";
+import { BusyOverlay } from "@/app/BusyOverlay";
+import { BulkAction } from "./BulkAction";
 import { useJustUploaded } from "./JustUploaded";
 
 export function UploadForm() {
@@ -51,18 +53,11 @@ export function UploadForm() {
           {busy && <span className="spinner small" aria-hidden />}
           {busy ? "Uploading…" : "Upload to SFTP"}
         </button>
-        <button type="button" className="btn red">Bulk Delete Orders</button>
+        <BulkAction verb="Delete" tone="red" action={deleteOrders} />
         <button type="button" className="btn green">Bulk Print Label</button>
         {failed.length > 0 && <span className="error">Failed: {failed.join(", ")}</span>}
       </form>
-      {busy && (
-        <div className="overlay" role="status" aria-live="polite">
-          <div className="overlay-box">
-            <span className="spinner" aria-hidden />
-            <span>{progress}</span>
-          </div>
-        </div>
-      )}
+      {busy && <BusyOverlay message={progress} />}
     </>
   );
 }

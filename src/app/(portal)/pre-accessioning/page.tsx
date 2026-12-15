@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { PdfIcon } from "@/app/PdfIcon";
 import { db, fmtDate, type Requisition } from "@/lib/db";
-import { deleteOrder, restoreOrder } from "@/app/actions";
+import { deleteOrder, restoreOrder, restoreOrders } from "@/app/actions";
 import { UploadForm } from "./UploadForm";
-import { JustUploadedProvider, UploadRow } from "./JustUploaded";
+import { JustUploadedProvider, RowCheck, SelectAll, UploadRow } from "./JustUploaded";
+import { BulkAction } from "./BulkAction";
 import { ConfirmButton } from "@/app/ConfirmButton";
 import { StatusBadge } from "@/app/StatusBadge";
 
@@ -31,7 +32,12 @@ export default async function PreAccessioning({ searchParams }: PageProps<"/pre-
         <div className="portlet-title">● {deletedTab ? "Deleted Requisition Table" : "Accessioning Requisition Table"}</div>
         <JustUploadedProvider>
         <div className="portlet-body">
-          {!deletedTab && (
+          {deletedTab ? (
+            <div className="toolbar">
+              <span className="hint">Deleted orders are not sent to TrueMed Capture. Restore one to send it again.</span>
+              <BulkAction verb="Restore" tone="green" action={restoreOrders} />
+            </div>
+          ) : (
             <UploadForm />
           )}
           {error && <p className="error">{error.message}</p>}
@@ -39,7 +45,7 @@ export default async function PreAccessioning({ searchParams }: PageProps<"/pre-
             <table>
               <thead>
                 <tr>
-                  <th><input type="checkbox" /></th>
+                  <th><SelectAll orderNos={rows.map((r) => r.order_no)} /></th>
                   <th>Order #</th><th>Status</th><th>Action</th><th>Print Label</th><th>Accession #</th><th>Requisition File</th>
                   <th>First Name</th><th>Last Name</th><th>Patient DOB</th><th>Requisition Type</th><th>Physician Name</th>
                   <th>Facility Name</th><th>Date of Collection</th><th>Time of Collection</th><th>Added By</th><th>{deletedTab ? "Restore" : "Delete"}</th>
@@ -48,7 +54,7 @@ export default async function PreAccessioning({ searchParams }: PageProps<"/pre-
               <tbody>
                 {rows.map((r) => (
                   <UploadRow key={r.id} orderNo={r.order_no}>
-                    <td><input type="checkbox" /></td>
+                    <td><RowCheck orderNo={r.order_no} /></td>
                     <td>{r.order_no}</td>
                     <td><StatusBadge status={r.status} /></td>
                     <td>{!deletedTab && <Link href={`/pre-accessioning/${r.order_no}`} className="btn blue">Continue</Link>}</td>
@@ -66,8 +72,8 @@ export default async function PreAccessioning({ searchParams }: PageProps<"/pre-
                     <td>{r.added_by}</td>
                     <td>
                       {deletedTab
-                        ? <ConfirmButton action={restoreOrder.bind(null, r.order_no)} message={`Restore ${r.order_no}?`} className="btn green">Restore</ConfirmButton>
-                        : <ConfirmButton action={deleteOrder.bind(null, r.order_no)} message={`Delete ${r.order_no}?`} className="btn red">Delete</ConfirmButton>}
+                        ? <ConfirmButton action={restoreOrder.bind(null, r.order_no)} title={`Restore ${r.order_no}?`} message="It goes back to Accessioning Requisition." busyMessage={`Restoring ${r.order_no}…`} className="btn green">Restore</ConfirmButton>
+                        : <ConfirmButton action={deleteOrder.bind(null, r.order_no)} title={`Delete ${r.order_no}?`} message="It moves to Deleted Requisition, where it can be restored." busyMessage={`Deleting ${r.order_no}…`} className="btn red">Delete</ConfirmButton>}
                     </td>
                   </UploadRow>
                 ))}

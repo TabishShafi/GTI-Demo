@@ -33,6 +33,33 @@ export async function deleteOrder(orderNo: string) {
   revalidatePath("/requisitions");
 }
 
+/** Order numbers from the browser: strings in the portal's format only, at most one page of the table. */
+function orderList(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter((o): o is string => typeof o === "string" && /^GTB-\d+$/.test(o)))].slice(0, 500);
+}
+
+/** Bulk Delete Orders: only orders still waiting for data entry; returns how many moved. */
+export async function deleteOrders(orderNos: string[]) {
+  const list = orderList(orderNos);
+  if (list.length === 0) return 0;
+  const { data, error } = await db().from("requisitions").update({ status: "Deleted" }).in("order_no", list).eq("status", "Missing info").select("id");
+  if (error) throw new Error(error.message);
+  revalidatePath("/pre-accessioning");
+  revalidatePath("/requisitions");
+  return data.length;
+}
+
+/** Bulk Restore Orders: the Deleted tab's counterpart. */
+export async function restoreOrders(orderNos: string[]) {
+  const list = orderList(orderNos);
+  if (list.length === 0) return 0;
+  const { data, error } = await db().from("requisitions").update({ status: "Missing info" }).in("order_no", list).eq("status", "Deleted").is("accessioned_at", null).select("id");
+  if (error) throw new Error(error.message);
+  revalidatePath("/pre-accessioning");
+  return data.length;
+}
+
 export async function restoreOrder(orderNo: string) {
   await db().from("requisitions").update({ status: "Missing info" }).eq("order_no", orderNo).eq("status", "Deleted").is("accessioned_at", null);
   revalidatePath("/pre-accessioning");
